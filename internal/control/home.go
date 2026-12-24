@@ -207,6 +207,8 @@ func (s *Service) readHomeBase(
 				current.CostLimitRules = costLimitDefinitionsFromStatus(status)
 			}
 		}
+		// 非管理员（访问密钥会话）不得看到请求内容记录是否开启。
+		current.AccessKeyMetadata.RecordRequestBody = false
 		s.fillAccessKeyConcurrency(&current.AccessKeyMetadata)
 		result.CurrentAccessKey = &current
 	}

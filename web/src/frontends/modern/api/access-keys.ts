@@ -17,6 +17,7 @@ export interface CostRule {
   kind: 'total' | 'periodic'
   limit_usd: string
   period_seconds?: number
+  period_start_at_ms?: number
 }
 export interface CostWindow extends CostRule {
   id: number
@@ -97,7 +98,14 @@ function readRule(value: unknown): CostRule {
     id: integer(row.id, 1),
     kind,
     limit_usd: decimal(row.limit_usd),
-    ...(kind === 'periodic' ? { period_seconds: integer(row.period_seconds, 60) } : {}),
+    ...(kind === 'periodic'
+      ? {
+          period_seconds: integer(row.period_seconds, 60),
+          ...(row.period_start_at_ms == null
+            ? {}
+            : { period_start_at_ms: integer(row.period_start_at_ms, 1) }),
+        }
+      : {}),
   }
 }
 function readWindow(value: unknown): CostWindow {

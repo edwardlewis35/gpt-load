@@ -581,13 +581,15 @@ func (s *Server) handleGetRequestLog(c *gin.Context) {
 		writeServiceError(c, "get_request_log", err)
 		return
 	}
-	// 记录的是客户端自己发出的原始请求，管理员和该访问密钥本人都可查看。
-	body, err := s.service.GetRequestLogBody(c.Request.Context(), record.RequestID)
-	if err != nil {
-		writeServiceError(c, "get_request_log", err)
-		return
+	// 只有管理员能确认请求内容记录是否开启并查看记录内容；访问密钥会话看不到该细节。
+	if _, accessKeyScoped := currentAccessKeyID(c); !accessKeyScoped {
+		body, err := s.service.GetRequestLogBody(c.Request.Context(), record.RequestID)
+		if err != nil {
+			writeServiceError(c, "get_request_log", err)
+			return
+		}
+		result.RequestBody = mapRequestLogBody(body)
 	}
-	result.RequestBody = mapRequestLogBody(body)
 	var autoID uint
 	if record.AutoDecision != nil {
 		autoID = record.AutoDecision.CredentialID

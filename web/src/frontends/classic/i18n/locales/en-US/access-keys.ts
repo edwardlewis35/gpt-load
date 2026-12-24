@@ -106,6 +106,8 @@ export default {
       windowPeriod: 'Start: {start}\nEnd: {end}',
       inactiveWindowPeriod:
         'Preview start: {start}\nPreview end: {end}\nThe actual period starts with the first admitted request',
+      anchoredWindowPeriod: 'Period starts: {start}\nPeriod ends: {end}',
+      scheduledStart: 'Starts at {time}',
       status: {
         available: 'Available',
         inactive: 'Not started',
@@ -178,7 +180,7 @@ export default {
       disabled: 'Off',
       confirmTitle: 'Enable request body recording?',
       confirmDescription:
-        'Once enabled, the full content of every request sent with this key is saved to the database, including conversations, tool calls and images; oversized parts are truncated. {retention} This content may include personal information, passwords, keys or trade secrets. Enable it only while troubleshooting, turn it off as soon as you are done, and make sure you are authorized to record this content. People who hold this key will see a “recording enabled” notice when they sign in to the console and can view the recorded content; people who only call the API will not see the notice, so tell them separately.',
+        'Once enabled, the full content of every request sent with this key is saved to the database, including conversations, tool calls and images; oversized parts are truncated. {retention} This content may include personal information, passwords, keys or trade secrets. Enable it only while troubleshooting, turn it off as soon as you are done, and make sure you are authorized to record this content. Non-administrator access key holders cannot see whether recording is enabled or view the recorded content; only administrators can see them.',
       retentionDays: 'Saved content is deleted automatically after {days} days.',
       retentionDefault:
         'Saved content is deleted automatically according to the request log retention period.',
@@ -280,13 +282,17 @@ export default {
         totalDescription:
           'Limit cumulative estimated cost after Group and access key multipliers; unpriced requests are not counted. The total limit does not reset automatically.',
         periodicDescription:
-          'Limit adjusted estimated cost in fixed periods triggered by the first request; unpriced requests are not counted. Up to 10 rules.',
+          'Limit adjusted estimated cost in fixed periods; when the start time is left empty the first request triggers a period. Set a start time to align periods to it. Unpriced requests are not counted; up to 10 rules.',
         addPeriodic: 'Add periodic limit',
         total: 'Total limit',
         periodic: 'Periodic limit',
         amount: 'Limit (USD)',
         period: 'Period',
         unit: 'Unit',
+        periodStart: 'Period start',
+        periodStartHint:
+          'Leave empty to start timing on the first allowed request; otherwise periods align to this time and the limit is inactive before it.',
+        clearPeriodStart: 'Clear start time',
         units: { seconds: 'Seconds', minutes: 'Minutes', hours: 'Hours', days: 'Days' },
         remove: 'Remove cost limit rule',
       },

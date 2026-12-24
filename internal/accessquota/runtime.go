@@ -13,7 +13,9 @@ import (
 const (
 	MinPeriodSeconds int64 = 60
 	MaxPeriodSeconds int64 = 365 * 24 * 60 * 60
-	MaxPeriodicRules       = 10
+	// MaxPeriodStartAtMS 是自定义周期开始时间（UTC 毫秒）的上限：9999-12-31T23:59:59Z。
+	MaxPeriodStartAtMS int64 = 253402300799000
+	MaxPeriodicRules         = 10
 )
 
 type Kind string
@@ -29,6 +31,9 @@ type Rule struct {
 	Kind          Kind
 	LimitNanoUSD  int64
 	PeriodSeconds int64
+	// PeriodStartAtMS 为 0 时保持默认行为：周期从首个获准请求开始计时。
+	// 大于 0 时，周期窗口按该时间锚点对齐（[anchor + k*period, anchor + (k+1)*period)）。
+	PeriodStartAtMS int64
 }
 
 type RestoredState struct {
@@ -211,10 +216,11 @@ func (runtime *Runtime) Reconcile(definitions map[uint][]Rule) error {
 					continue
 				}
 				if previous.definition.Kind != rule.definition.Kind ||
-					previous.definition.PeriodSeconds != rule.definition.PeriodSeconds {
+					previous.definition.PeriodSeconds != rule.definition.PeriodSeconds ||
+					previous.definition.PeriodStartAtMS != rule.definition.PeriodStartAtMS {
 					current.mu.Unlock()
 					return fmt.Errorf(
-						"reconcile access quota rule %d: kind or period changed without revision",
+						"reconcile access quota rule %d: kind, period or period start changed without revision",
 						rule.definition.ID,
 					)
 				}
@@ -254,8 +260,10 @@ func (runtime *Runtime) Admit(accessKeyID uint, now time.Time) (Ticket, Decision
 		if rule.definition.Kind != KindPeriodic || !periodicInactive(rule, nowMS) {
 			continue
 		}
-		startedAt := nowMS
-		endsAt := now.Add(time.Duration(rule.definition.PeriodSeconds) * time.Second).UnixMilli()
+		startedAt, endsAt, ready := periodicWindowOnActivation(rule.definition, nowMS)
+		if !ready {
+			continue
+		}
 		rule.windowStartedAtMS = &startedAt
 		rule.windowEndsAtMS = &endsAt
 		rule.usedNanoUSD = 0
@@ -268,6 +276,10 @@ func (runtime *Runtime) Admit(accessKeyID uint, now time.Time) (Ticket, Decision
 
 	ticket := Ticket{AccessKeyID: accessKeyID, Rules: make([]TicketRule, 0, len(entry.rules))}
 	for _, rule := range entry.rules {
+		// 尚未开始的自定义周期不计入请求费用。
+		if rule.definition.Kind == KindPeriodic && rule.windowStartedAtMS == nil {
+			continue
+		}
 		ticket.Rules = append(ticket.Rules, TicketRule{
 			RuleID: rule.definition.ID, RuleRevision: rule.definition.Revision,
 			WindowGeneration: rule.windowGeneration,
@@ -294,6 +306,9 @@ func (runtime *Runtime) Complete(ticket Ticket, costNanoUSD int64) CompletionRes
 	for _, ticketRule := range ticket.Rules {
 		rule := entry.byID[ticketRule.RuleID]
 		if rule == nil || rule.definition.Revision != ticketRule.RuleRevision {
+			continue
+		}
+		if rule.definition.Kind == KindPeriodic && rule.windowStartedAtMS == nil {
 			continue
 		}
 		if rule.definition.Kind == KindPeriodic && rule.windowGeneration != ticketRule.WindowGeneration {
@@ -462,7 +477,7 @@ func validateRules(accessKeyID uint, rules []Rule, globalRuleIDs map[uint]uint) 
 		switch rule.Kind {
 		case KindTotal:
 			totalCount++
-			if rule.PeriodSeconds != 0 {
+			if rule.PeriodSeconds != 0 || rule.PeriodStartAtMS != 0 {
 				return fmt.Errorf("reconcile total access quota rule %d: period must be zero", rule.ID)
 			}
 		case KindPeriodic:
@@ -472,6 +487,9 @@ func validateRules(accessKeyID uint, rules []Rule, globalRuleIDs map[uint]uint) 
 			}
 			if _, exists := periods[rule.PeriodSeconds]; exists {
 				return fmt.Errorf("reconcile periodic access quota rule %d: duplicate period", rule.ID)
+			}
+			if rule.PeriodStartAtMS < 0 || rule.PeriodStartAtMS > MaxPeriodStartAtMS {
+				return fmt.Errorf("reconcile periodic access quota rule %d: period start is out of range", rule.ID)
 			}
 			periods[rule.PeriodSeconds] = struct{}{}
 		default:
@@ -576,6 +594,12 @@ func applyRestoredState(rule *runtimeRule, state RestoredState) error {
 		if windowDurationMS != rule.definition.PeriodSeconds*int64(time.Second/time.Millisecond) {
 			return fmt.Errorf("restore periodic access quota rule %d: window duration does not match period", rule.definition.ID)
 		}
+		if anchor := rule.definition.PeriodStartAtMS; anchor > 0 {
+			periodMS := rule.definition.PeriodSeconds * int64(time.Second/time.Millisecond)
+			if *state.WindowStartedAtMS < anchor || (*state.WindowStartedAtMS-anchor)%periodMS != 0 {
+				return fmt.Errorf("restore periodic access quota rule %d: window is not aligned to period start", rule.definition.ID)
+			}
+		}
 	}
 	rule.usedNanoUSD = state.UsedNanoUSD
 	rule.windowStartedAtMS = cloneInt64(state.WindowStartedAtMS)
@@ -644,6 +668,21 @@ func ruleViewLocked(rule *runtimeRule, nowMS int64) RuleView {
 
 func periodicInactive(rule *runtimeRule, nowMS int64) bool {
 	return rule.windowStartedAtMS == nil || rule.windowEndsAtMS == nil || nowMS >= *rule.windowEndsAtMS
+}
+
+// periodicWindowOnActivation 返回下一次激活时应使用的窗口。
+// 未配置周期开始时间时从当前请求开始；配置了开始时间且尚未到点时窗口暂不激活。
+func periodicWindowOnActivation(definition Rule, nowMS int64) (int64, int64, bool) {
+	periodMS := definition.PeriodSeconds * int64(time.Second/time.Millisecond)
+	if definition.PeriodStartAtMS <= 0 {
+		return nowMS, nowMS + periodMS, true
+	}
+	if nowMS < definition.PeriodStartAtMS {
+		return 0, 0, false
+	}
+	elapsed := nowMS - definition.PeriodStartAtMS
+	startedAt := definition.PeriodStartAtMS + (elapsed/periodMS)*periodMS
+	return startedAt, startedAt + periodMS, true
 }
 
 func remaining(limit, used int64) int64 {

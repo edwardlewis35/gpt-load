@@ -102,6 +102,8 @@ export default {
       remainingPercent: '{value}%',
       windowPeriod: '开始：{start}\n结束：{end}',
       inactiveWindowPeriod: '预览开始：{start}\n预览结束：{end}\n实际周期将在首个获准请求时开始',
+      anchoredWindowPeriod: '周期开始：{start}\n周期结束：{end}',
+      scheduledStart: '将于 {time} 开始',
       status: {
         available: '可用',
         inactive: '未开始',
@@ -170,7 +172,7 @@ export default {
       disabled: '关闭',
       confirmTitle: '开启请求内容记录？',
       confirmDescription:
-        '开启后，这个密钥的每个请求都会把完整请求内容保存到数据库，包括对话、工具调用和图片，超长部分会截断；{retention}。这些内容可能包含个人信息、密码、密钥或商业机密。请只在排查问题时开启，用完及时关闭，并确认你有权记录这些内容。持有这个密钥的人登录管理页面后，会看到「已开启记录」的提示，也能查看记录的内容；只通过 API 调用的人看不到这条提示，请另行告知。',
+        '开启后，这个密钥的每个请求都会把完整请求内容保存到数据库，包括对话、工具调用和图片，超长部分会截断；{retention}。这些内容可能包含个人信息、密码、密钥或商业机密。请只在排查问题时开启，用完及时关闭，并确认你有权记录这些内容。访问密钥持有人（非管理员）看不到记录开关是否开启，也看不到记录的请求内容；只有管理员可以查看。',
       retentionDays: '内容保存 {days} 天后自动删除',
       retentionDefault: '内容按请求日志保留期自动删除',
       confirm: '我已了解，开启',
@@ -265,13 +267,17 @@ export default {
         totalDescription:
           '限制此访问密钥的累计估算费用（含分组和访问密钥倍率，未定价请求不计入）；达到限额后不会自动恢复。',
         periodicDescription:
-          '按首次请求触发的固定周期限制倍率后的估算费用（未定价请求不计入），最多可设置 10 条。',
+          '按固定周期限制倍率后的估算费用（未定价请求不计入）；留空开始时间时由首次请求触发，设置后按该时间对齐周期，最多可设置 10 条。',
         addPeriodic: '添加周期额度',
         total: '总额度',
         periodic: '周期额度',
         amount: '限额（USD）',
         period: '周期',
         unit: '单位',
+        periodStart: '周期开始时间',
+        periodStartHint:
+          '留空：从首个获准请求开始计时；设置后按该时间对齐周期，开始时间前不启用该额度。',
+        clearPeriodStart: '清除开始时间',
         units: { seconds: '秒', minutes: '分钟', hours: '小时', days: '天' },
         remove: '删除费用规则',
       },

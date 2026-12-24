@@ -69,6 +69,7 @@ export interface AccessKeyCostLimitRuleInput {
   kind: AccessKeyCostLimitKind
   limit_usd: string
   period_seconds?: number
+  period_start_at_ms?: number
 }
 
 export type UpdateAccessKeyRequest = Partial<{
@@ -106,7 +107,13 @@ const collectionFields = ['summary', 'items', 'pagination', 'usage_window'] as c
 const collectionSummaryFields = ['total', 'active', 'disabled'] as const
 const collectionPaginationFields = ['page', 'page_size', 'total_items', 'total_pages'] as const
 const collectionItemFields = [...metadataFields, 'expired', 'last_request_at_ms', 'usage'] as const
-const costLimitRuleFields = ['id', 'kind', 'limit_usd', 'period_seconds'] as const
+const costLimitRuleFields = [
+  'id',
+  'kind',
+  'limit_usd',
+  'period_seconds',
+  'period_start_at_ms',
+] as const
 const costLimitRuleStatusFields = [
   ...costLimitRuleFields,
   'used_usd',
@@ -173,11 +180,20 @@ export function projectAccessKeyCostLimitRule(value: unknown): AccessKeyCostLimi
   const record = projectRecord(value)
   assertNoSecretLikeFields(record, costLimitRuleFields)
   const kind = projectEnum(record.kind, ['total', 'periodic'] as const)
+  const periodStart =
+    record.period_start_at_ms === undefined || record.period_start_at_ms === null
+      ? 0
+      : projectSafeInteger(record.period_start_at_ms, {
+          minimum: 1,
+          maximum: 253_402_300_799_000,
+        })
+  if (kind === 'total' && periodStart !== 0) invalidResponse()
   return {
     id: projectSafeInteger(record.id, { minimum: 1 }),
     kind,
     limit_usd: projectUSD(record.limit_usd, true),
     period_seconds: projectCostLimitPeriod(record.period_seconds, kind),
+    period_start_at_ms: periodStart,
   }
 }
 
@@ -276,12 +292,15 @@ export function projectAccessKeyMetadata(value: unknown): AccessKeyDto {
     costLimitStatus !== null &&
     JSON.stringify(costLimitRules) !==
       JSON.stringify(
-        costLimitStatus.rules.map(({ id, kind, limit_usd, period_seconds }) => ({
-          id,
-          kind,
-          limit_usd,
-          period_seconds,
-        })),
+        costLimitStatus.rules.map(
+          ({ id, kind, limit_usd, period_seconds, period_start_at_ms }) => ({
+            id,
+            kind,
+            limit_usd,
+            period_seconds,
+            period_start_at_ms,
+          }),
+        ),
       )
   ) {
     invalidResponse()

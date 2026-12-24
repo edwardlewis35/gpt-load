@@ -14,10 +14,11 @@ import (
 )
 
 type normalizedAccessKeyCostLimitRule struct {
-	ID            uint
-	Kind          accessquota.Kind
-	LimitNanoUSD  int64
-	PeriodSeconds int64
+	ID              uint
+	Kind            accessquota.Kind
+	LimitNanoUSD    int64
+	PeriodSeconds   int64
+	PeriodStartAtMS int64
 }
 
 type accessKeyCostLimitPeriodMove struct {
@@ -52,12 +53,12 @@ func normalizeAccessKeyCostLimitRules(
 		}
 		rule := normalizedAccessKeyCostLimitRule{
 			ID: input.ID, Kind: input.Kind, LimitNanoUSD: int64(parsed),
-			PeriodSeconds: input.PeriodSeconds,
+			PeriodSeconds: input.PeriodSeconds, PeriodStartAtMS: input.PeriodStartAtMS,
 		}
 		switch rule.Kind {
 		case accessquota.KindTotal:
 			totalCount++
-			if totalCount > 1 || rule.PeriodSeconds != 0 {
+			if totalCount > 1 || rule.PeriodSeconds != 0 || rule.PeriodStartAtMS != 0 {
 				return nil, app_errors.ErrValidation
 			}
 		case accessquota.KindPeriodic:
@@ -66,6 +67,9 @@ func normalizeAccessKeyCostLimitRules(
 				return nil, app_errors.ErrValidation
 			}
 			if _, duplicate := periods[rule.PeriodSeconds]; duplicate {
+				return nil, app_errors.ErrValidation
+			}
+			if rule.PeriodStartAtMS < 0 || rule.PeriodStartAtMS > accessquota.MaxPeriodStartAtMS {
 				return nil, app_errors.ErrValidation
 			}
 			periods[rule.PeriodSeconds] = struct{}{}
@@ -107,7 +111,7 @@ func createAccessKeyCostLimitRules(
 		rule := models.AccessKeyCostLimitRule{
 			AccessKeyID: accessKeyID, Kind: models.AccessKeyCostLimitKind(definition.Kind),
 			LimitNanoUSD: definition.LimitNanoUSD, PeriodSeconds: definition.PeriodSeconds,
-			RuleRevision: 1,
+			PeriodStartAtMS: definition.PeriodStartAtMS, RuleRevision: 1,
 		}
 		if err := tx.Create(&rule).Error; err != nil {
 			return nil, app_errors.ParseDBError(err)
@@ -185,7 +189,8 @@ func reconcileAccessKeyCostLimitRules(
 			continue
 		}
 		currentRule := currentByID[definition.ID]
-		semanticsChanged := currentRule.PeriodSeconds != definition.PeriodSeconds
+		semanticsChanged := currentRule.PeriodSeconds != definition.PeriodSeconds ||
+			currentRule.PeriodStartAtMS != definition.PeriodStartAtMS
 		updates := map[string]any{"limit_nano_usd": definition.LimitNanoUSD}
 		if semanticsChanged {
 			if currentRule.RuleRevision == ^uint64(0) {
@@ -193,6 +198,7 @@ func reconcileAccessKeyCostLimitRules(
 			}
 			updates["kind"] = string(definition.Kind)
 			updates["period_seconds"] = definition.PeriodSeconds
+			updates["period_start_at_ms"] = definition.PeriodStartAtMS
 			updates["rule_revision"] = currentRule.RuleRevision + 1
 		}
 		if err := tx.Model(&models.AccessKeyCostLimitRule{}).
@@ -379,8 +385,9 @@ func mapAccessKeyCostLimitRules(rows []models.AccessKeyCostLimitRule) []AccessKe
 	for _, row := range rows {
 		result = append(result, AccessKeyCostLimitRule{
 			ID: row.ID, Kind: accessquota.Kind(row.Kind),
-			LimitUSD:      pricing.FormatUSD(pricing.NanoUSD(row.LimitNanoUSD)),
-			PeriodSeconds: row.PeriodSeconds,
+			LimitUSD:        pricing.FormatUSD(pricing.NanoUSD(row.LimitNanoUSD)),
+			PeriodSeconds:   row.PeriodSeconds,
+			PeriodStartAtMS: row.PeriodStartAtMS,
 		})
 	}
 	return result
@@ -393,7 +400,7 @@ func costLimitRuleRequestsForDigest(
 	for _, rule := range rules {
 		result = append(result, AccessKeyCostLimitRuleRequest{
 			Kind: rule.Kind, LimitUSD: pricing.FormatUSD(pricing.NanoUSD(rule.LimitNanoUSD)),
-			PeriodSeconds: rule.PeriodSeconds,
+			PeriodSeconds: rule.PeriodSeconds, PeriodStartAtMS: rule.PeriodStartAtMS,
 		})
 	}
 	return result
@@ -414,6 +421,7 @@ func mapAccessKeyCostLimitStatus(view accessquota.View) AccessKeyCostLimitStatus
 			UsedUSD:      pricing.FormatUSD(pricing.NanoUSD(rule.UsedNanoUSD)),
 			RemainingUSD: pricing.FormatUSD(pricing.NanoUSD(rule.RemainingNanoUSD)),
 			Status:       rule.Status, PeriodSeconds: rule.PeriodSeconds,
+			PeriodStartAtMS:   rule.PeriodStartAtMS,
 			WindowStartedAtMS: cloneCostLimitMilliseconds(rule.WindowStartedAtMS),
 			WindowEndsAtMS:    cloneCostLimitMilliseconds(rule.WindowEndsAtMS),
 		})
@@ -426,7 +434,7 @@ func costLimitDefinitionsFromStatus(status AccessKeyCostLimitStatus) []AccessKey
 	for _, rule := range status.Rules {
 		rules = append(rules, AccessKeyCostLimitRule{
 			ID: rule.ID, Kind: rule.Kind, LimitUSD: rule.LimitUSD,
-			PeriodSeconds: rule.PeriodSeconds,
+			PeriodSeconds: rule.PeriodSeconds, PeriodStartAtMS: rule.PeriodStartAtMS,
 		})
 	}
 	return rules

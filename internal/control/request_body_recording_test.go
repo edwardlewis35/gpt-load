@@ -97,7 +97,7 @@ func assertRequestBodyRecording(t *testing.T, fixture serviceFixture, id uint, w
 	}
 }
 
-func TestAuthSessionTellsAccessKeyUserAboutRequestBodyRecording(t *testing.T) {
+func TestAuthSessionDoesNotExposeRequestBodyRecording(t *testing.T) {
 	initControlI18n(t)
 	fixture := newServiceFixture(t)
 	recorded, err := fixture.service.CreateAccessKey(t.Context(), AccessKeyCreateRequest{Name: "recorded", RecordRequestBody: true})
@@ -112,9 +112,8 @@ func TestAuthSessionTellsAccessKeyUserAboutRequestBodyRecording(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		key  string
-		want string
 	}{
-		{name: "recorded access key", key: recorded.Key, want: `{"retention_days":7}`},
+		{name: "recorded access key", key: recorded.Key},
 		{name: "plain access key", key: plain.Key},
 		{name: "admin", key: authTestKey},
 	} {
@@ -126,13 +125,43 @@ func TestAuthSessionTellsAccessKeyUserAboutRequestBodyRecording(t *testing.T) {
 			t.Fatalf("%s session = %d %s", test.name, response.Code, response.Body.String())
 		}
 		data := decodeAccessKeyLifecycleData(t, response)
-		if got := string(data["request_body_recording"]); got != test.want {
-			t.Fatalf("%s request_body_recording = %s, want %s", test.name, got, test.want)
+		if got, exists := data["request_body_recording"]; exists {
+			t.Fatalf("%s request_body_recording = %s, want field to be absent", test.name, got)
 		}
 	}
 }
 
-func TestRequestLogDetailReturnsRecordedRequestBody(t *testing.T) {
+func TestAccessKeyHomeDoesNotExposeRequestBodyRecording(t *testing.T) {
+	initControlI18n(t)
+	fixture := newServiceFixture(t)
+	recorded, err := fixture.service.CreateAccessKey(t.Context(), AccessKeyCreateRequest{Name: "recorded", RecordRequestBody: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := newAccessKeyLifecycleEngine(t, fixture)
+	request := httptest.NewRequest(http.MethodGet, "/api/home", nil)
+	request.Header.Set("Authorization", "Bearer "+recorded.Key)
+	response := httptest.NewRecorder()
+	engine.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("home = %d %s", response.Code, response.Body.String())
+	}
+	var envelope struct {
+		Data struct {
+			CurrentAccessKey struct {
+				RecordRequestBody bool `json:"record_request_body"`
+			} `json:"current_access_key"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Data.CurrentAccessKey.RecordRequestBody {
+		t.Fatalf("access key home exposed request body recording: %s", response.Body.String())
+	}
+}
+
+func TestRequestLogDetailReturnsRecordedRequestBodyOnlyToAdmin(t *testing.T) {
 	initControlI18n(t)
 	fixture := newServiceFixture(t)
 	owner, err := fixture.service.CreateAccessKey(t.Context(), AccessKeyCreateRequest{Name: "owner", RecordRequestBody: true})
@@ -168,7 +197,7 @@ func TestRequestLogDetailReturnsRecordedRequestBody(t *testing.T) {
 		name, key, id, want string
 	}{
 		{name: "admin", key: "test-auth-key", id: requestID, want: want},
-		{name: "owner", key: owner.Key, id: requestID, want: want},
+		{name: "owner", key: owner.Key, id: requestID, want: "null"},
 		{name: "admin without body", key: "test-auth-key", id: plainID, want: "null"},
 	} {
 		request := httptest.NewRequest(http.MethodGet, "/api/logs/"+test.id, nil)

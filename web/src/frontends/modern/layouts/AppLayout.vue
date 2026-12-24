@@ -11,7 +11,7 @@ import {
   Timer,
 } from '@lucide/vue'
 import { DialogRoot, DialogTrigger } from 'reka-ui'
-import { useIsFetching, useQuery } from '@tanstack/vue-query'
+import { useIsFetching } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { isNavigationFailure, RouterLink, useRoute, useRouter } from 'vue-router'
@@ -61,23 +61,7 @@ const {
   setAutoRefreshInterval,
 } = usePreferences()
 const demoCountdown = useDemoCountdown()
-const accessKeySession = computed(() => session.state.principalType === 'access_key')
-// 常驻提示，不提供关闭入口。
-const requestBodyRecording = computed(() =>
-  accessKeySession.value ? session.state.requestBodyRecording : null,
-)
-// 管理员可能在登录后切换记录开关：标签页重新可见、切换页面和手动刷新时都重读会话。
-const recordingRefresh = useQuery({
-  queryKey: ['modern', 'auth', 'request-body-recording'],
-  queryFn: ({ signal }) => session.refreshRequestBodyRecording(signal),
-  enabled: accessKeySession,
-})
-function refreshRecordingNotice(): void {
-  if (accessKeySession.value) void recordingRefresh.refetch()
-}
-watch(() => route.path, refreshRecordingNotice)
 function refreshPage(): void {
-  refreshRecordingNotice()
   void pageRefresh.run()
 }
 provideSystemStatus()
@@ -272,10 +256,7 @@ useMessageSource(() =>
         <AppIcon :icon="sidebarCollapsed ? ChevronRight : ChevronLeft" size="xs" />
       </button>
     </AppTooltip>
-    <div
-      class="modern-main-column"
-      :class="{ 'has-session-notice': requestBodyRecording || demoCountdown }"
-    >
+    <div class="modern-main-column" :class="{ 'has-session-notice': demoCountdown }">
       <header
         class="modern-topbar"
         :class="{ 'has-auto-refresh': pageRefresh.autoAvailable.value }"
@@ -383,12 +364,9 @@ useMessageSource(() =>
         </div>
         <AppLoadingIndicator :loading="pageLoading" />
       </header>
-      <div v-if="demoCountdown || requestBodyRecording" class="modern-session-notice">
+      <div v-if="demoCountdown" class="modern-session-notice">
         <AppNotice v-if="demoCountdown" tone="warning" bordered aria-live="off">{{
           t('auth.demoNotice', { time: demoCountdown })
-        }}</AppNotice>
-        <AppNotice v-if="requestBodyRecording" tone="warning" bordered>{{
-          t('auth.requestBodyRecordingNotice', { days: requestBodyRecording.retentionDays })
         }}</AppNotice>
       </div>
       <main

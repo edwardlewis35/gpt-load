@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import type { AccessKey } from '@modern/api/access-keys'
 import {
   AppButton,
+  AppDateTimePicker,
   AppFormSection,
   AppIconButton,
   AppSegmentedField,
@@ -115,6 +116,17 @@ function add(kind: 'total' | 'periodic'): void {
       <p v-else-if="rule.id" class="modern-access-quota-runtime">
         {{ t('accessKeys.quotaUnavailable') }}
       </p>
+      <div v-if="rule.kind === 'periodic'" class="modern-access-quota-start">
+        <AppDateTimePicker
+          v-model="rule.startAt"
+          :label="t('accessKeys.periodStart')"
+          :placeholder="t('accessKeys.periodStartPlaceholder')"
+          size="xs"
+          :disabled="disabled"
+          :invalid="Boolean(error)"
+        />
+        <span class="modern-access-quota-start-hint">{{ t('accessKeys.periodStartHint') }}</span>
+      </div>
     </div>
     <p v-if="!rules.length" class="modern-access-quota-empty">{{ t('accessKeys.noQuota') }}</p>
     <p v-if="error" class="modern-access-quota-error" role="alert">{{ error }}</p>
@@ -179,6 +191,16 @@ function add(kind: 'total' | 'periodic'): void {
 }
 .modern-access-quota-remove {
   grid-area: remove;
+}
+.modern-access-quota-start {
+  display: grid;
+  gap: var(--modern-space-1);
+  margin-top: var(--modern-space-2);
+  min-width: 0;
+}
+.modern-access-quota-start-hint {
+  color: var(--modern-muted);
+  font-size: var(--modern-font-size-caption);
 }
 .modern-access-quota-runtime {
   display: flex;

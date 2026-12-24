@@ -439,6 +439,122 @@ func assertAccessKeyCostLimitPeriodPermutation(
 	}
 }
 
+func TestAccessKeyCostLimitPeriodStartPersistsAndAlignsWindows(t *testing.T) {
+	t.Parallel()
+	fixture, engine := newAccessKeyCostLimitHTTPFixture(t)
+	anchor := time.Date(2026, time.August, 20, 0, 0, 0, 0, time.UTC)
+	created := serveAccessKeyCostLimitRequest(t, engine, http.MethodPost, "/api/access-keys", fmt.Sprintf(`{
+		"name":"anchored",
+		"cost_limit_rules":[
+			{"kind":"periodic","limit_usd":"20","period_seconds":86400,"period_start_at_ms":%d}
+		]
+	}`, anchor.UnixMilli()), "00000000-0000-4000-8000-000000009021")
+	if created.Code != http.StatusOK {
+		t.Fatalf("POST = %d %s, want 200", created.Code, created.Body.String())
+	}
+	var envelope struct {
+		Data AccessKeyCreateResult `json:"data"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if len(envelope.Data.CostLimitRules) != 1 ||
+		envelope.Data.CostLimitRules[0].PeriodStartAtMS != anchor.UnixMilli() {
+		t.Fatalf("created anchored rules = %#v", envelope.Data.CostLimitRules)
+	}
+	rules := loadAccessKeyCostLimitRules(t, fixture, envelope.Data.ID)
+	if len(rules) != 1 || rules[0].PeriodStartAtMS != anchor.UnixMilli() {
+		t.Fatalf("stored anchored rules = %#v", rules)
+	}
+
+	admit := anchor.Add(10 * time.Hour)
+	ticket, decision := fixture.accessQuota.Admit(envelope.Data.ID, admit)
+	if !decision.Allowed || len(ticket.Rules) != 1 {
+		t.Fatalf("Admit() = ticket %#v decision %#v", ticket, decision)
+	}
+	view := fixture.accessQuota.Snapshot(envelope.Data.ID, admit)
+	if len(view.Rules) != 1 || view.Rules[0].WindowStartedAtMS == nil ||
+		*view.Rules[0].WindowStartedAtMS != anchor.UnixMilli() ||
+		view.Rules[0].WindowEndsAtMS == nil ||
+		*view.Rules[0].WindowEndsAtMS != anchor.Add(24*time.Hour).UnixMilli() {
+		t.Fatalf("anchored runtime view = %#v", view.Rules)
+	}
+	fixture.accessQuota.Complete(ticket, 15_000_000_000)
+
+	// 修改周期开始时间会提升规则版本并清零当期用量。
+	nextAnchor := anchor.Add(time.Hour)
+	updated := serveAccessKeyCostLimitRequest(t, engine, http.MethodPut,
+		fmt.Sprintf("/api/access-keys/%d", envelope.Data.ID), fmt.Sprintf(`{
+		"cost_limit_rules":[
+			{"id":%d,"kind":"periodic","limit_usd":"20","period_seconds":86400,"period_start_at_ms":%d}
+		]
+	}`, rules[0].ID, nextAnchor.UnixMilli()), "")
+	if updated.Code != http.StatusOK {
+		t.Fatalf("PUT period start = %d %s, want 200", updated.Code, updated.Body.String())
+	}
+	updatedRules := loadAccessKeyCostLimitRules(t, fixture, envelope.Data.ID)
+	if len(updatedRules) != 1 || updatedRules[0].PeriodStartAtMS != nextAnchor.UnixMilli() ||
+		updatedRules[0].RuleRevision != rules[0].RuleRevision+1 {
+		t.Fatalf("updated anchored rule = %#v", updatedRules)
+	}
+	var state models.AccessKeyCostLimitState
+	if err := fixture.db.First(&state, rules[0].ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if state.RuleRevision != updatedRules[0].RuleRevision || state.UsedNanoUSD != 0 ||
+		state.WindowStartedAtMS != nil || state.WindowEndsAtMS != nil ||
+		state.WindowGeneration != 0 {
+		t.Fatalf("period start change state = %#v, want reset", state)
+	}
+
+	// 未设置开始时间仍保持默认的首次请求触发行为。
+	plainFixture, plainEngine := newAccessKeyCostLimitHTTPFixture(t)
+	plain := serveAccessKeyCostLimitRequest(t, plainEngine, http.MethodPost, "/api/access-keys", `{
+		"name":"default-start",
+		"cost_limit_rules":[
+			{"kind":"periodic","limit_usd":"20","period_seconds":3600}
+		]
+	}`, "00000000-0000-4000-8000-000000009022")
+	if plain.Code != http.StatusOK {
+		t.Fatalf("POST default start = %d %s, want 200", plain.Code, plain.Body.String())
+	}
+	var plainEnvelope struct {
+		Data AccessKeyCreateResult `json:"data"`
+	}
+	if err := json.Unmarshal(plain.Body.Bytes(), &plainEnvelope); err != nil {
+		t.Fatal(err)
+	}
+	if len(plainEnvelope.Data.CostLimitRules) != 1 ||
+		plainEnvelope.Data.CostLimitRules[0].PeriodStartAtMS != 0 {
+		t.Fatalf("default rule should not expose a period start: %#v", plainEnvelope.Data.CostLimitRules)
+	}
+	if _, decision := plainFixture.accessQuota.Admit(plainEnvelope.Data.ID, admit); !decision.Allowed {
+		t.Fatalf("default Admit() = %#v", decision)
+	}
+	defaultView := plainFixture.accessQuota.Snapshot(plainEnvelope.Data.ID, admit)
+	if len(defaultView.Rules) != 1 || defaultView.Rules[0].WindowStartedAtMS == nil ||
+		*defaultView.Rules[0].WindowStartedAtMS != admit.UnixMilli() {
+		t.Fatalf("default activity-triggered view = %#v", defaultView.Rules)
+	}
+}
+
+func TestAccessKeyCostLimitPeriodStartValidation(t *testing.T) {
+	t.Parallel()
+	_, engine := newAccessKeyCostLimitHTTPFixture(t)
+	for name, payload := range map[string]string{
+		"total with start":   `{"name":"bad","cost_limit_rules":[{"kind":"total","limit_usd":"10","period_start_at_ms":1}]}`,
+		"negative start":     `{"name":"bad","cost_limit_rules":[{"kind":"periodic","limit_usd":"10","period_seconds":60,"period_start_at_ms":-1}]}`,
+		"start out of range": `{"name":"bad","cost_limit_rules":[{"kind":"periodic","limit_usd":"10","period_seconds":60,"period_start_at_ms":253402300799001}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			response := serveAccessKeyCostLimitRequest(t, engine, http.MethodPost, "/api/access-keys", payload, "00000000-0000-4000-8000-000000009031")
+			if response.Code != http.StatusBadRequest {
+				t.Fatalf("POST invalid period start = %d %s, want 400", response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
 func newAccessKeyCostLimitHTTPFixture(t *testing.T) (serviceFixture, *gin.Engine) {
 	t.Helper()
 	initControlI18n(t)

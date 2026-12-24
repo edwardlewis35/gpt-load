@@ -87,6 +87,9 @@ export const zhCN = {
   mismatch: '部分模型不在所选分组的目录中，请确认模型名或别名。',
   totalQuota: '总额度',
   periodicQuota: '周期额度',
+  periodStart: '周期开始时间',
+  periodStartPlaceholder: '留空：从首个请求开始计时',
+  periodStartHint: '设置后按该时间对齐周期，开始时间前不启用该额度；留空则从首个获准请求开始计时。',
   noQuota: '未设置费用额度',
   addTotal: '添加总额度',
   addPeriod: '添加周期额度',
@@ -122,7 +125,7 @@ export const zhCN = {
   invalidNumber: '请输入有效的数字。',
   invalidExpiry: '请选择未来的到期时间。',
   invalidQuota:
-    '额度必须大于 0，最多 9 位小数；请输入有效的小时或天数，周期不得重复且不超过 365 天。',
+    '额度必须大于 0，最多 9 位小数；请输入有效的小时或天数，周期不得重复且不超过 365 天；周期开始时间必须在有效范围内。',
   invalidCIDR: '请输入 1～64 个来源地址或 CIDR。',
   duplicate: '密钥已存在，请使用其他密钥。',
   adminConflict: '不能使用管理员密钥。',
@@ -140,7 +143,7 @@ export const zhCN = {
     disabled: '关闭',
     confirmTitle: '开启请求内容记录？',
     confirmDescription:
-      '开启后，这个密钥的每个请求都会把完整请求内容保存到数据库，包括对话、工具调用和图片，超长部分会截断；{retention}。这些内容可能包含个人信息、密码、密钥或商业机密。请只在排查问题时开启，用完及时关闭，并确认你有权记录这些内容。持有这个密钥的人登录管理页面后，会看到「已开启记录」的提示，也能查看记录的内容；只通过 API 调用的人看不到这条提示，请另行告知。',
+      '开启后，这个密钥的每个请求都会把完整请求内容保存到数据库，包括对话、工具调用和图片，超长部分会截断；{retention}。这些内容可能包含个人信息、密码、密钥或商业机密。请只在排查问题时开启，用完及时关闭，并确认你有权记录这些内容。访问密钥持有人（非管理员）看不到记录开关是否开启，也看不到记录的请求内容；只有管理员可以查看。',
     retentionDays: '内容保存 {days} 天后自动删除',
     retentionDefault: '内容按请求日志保留期自动删除',
     confirm: '我已了解，开启',
@@ -241,6 +244,10 @@ export const enUS: typeof zhCN = {
   mismatch: 'Some models are absent from the selected groups. Check model names or aliases.',
   totalQuota: 'Lifetime limit',
   periodicQuota: 'Periodic limit',
+  periodStart: 'Period start',
+  periodStartPlaceholder: 'Empty: starts with the first request',
+  periodStartHint:
+    'Aligns recurring windows to this time; the limit is inactive before it. Leave empty to start the first window at the first allowed request.',
   noQuota: 'No cost limits',
   addTotal: 'Add lifetime limit',
   addPeriod: 'Add periodic limit',
@@ -277,7 +284,7 @@ export const enUS: typeof zhCN = {
   invalidNumber: 'Enter a valid number.',
   invalidExpiry: 'Choose a future expiration date.',
   invalidQuota:
-    'Use positive limits with up to 9 decimal places and valid, unique periods in hours or days, up to 365 days.',
+    'Use positive limits with up to 9 decimal places and valid, unique periods in hours or days, up to 365 days; the period start must be valid.',
   invalidCIDR: 'Enter 1–64 source addresses or CIDRs.',
   duplicate: 'This key already exists.',
   adminConflict: 'The administrator key cannot be used.',
@@ -296,7 +303,7 @@ export const enUS: typeof zhCN = {
     disabled: 'Off',
     confirmTitle: 'Enable request body recording?',
     confirmDescription:
-      'Once enabled, the full content of every request sent with this key is saved to the database, including conversations, tool calls and images; oversized parts are truncated. {retention} This content may include personal information, passwords, keys or trade secrets. Enable it only while troubleshooting, turn it off as soon as you are done, and make sure you are authorized to record this content. People who hold this key will see a “recording enabled” notice when they sign in to the console and can view the recorded content; people who only call the API will not see the notice, so tell them separately.',
+      'Once enabled, the full content of every request sent with this key is saved to the database, including conversations, tool calls and images; oversized parts are truncated. {retention} This content may include personal information, passwords, keys or trade secrets. Enable it only while troubleshooting, turn it off as soon as you are done, and make sure you are authorized to record this content. Non-administrator access key holders cannot see whether recording is enabled or view the recorded content; only administrators can see them.',
     retentionDays: 'Saved content is deleted automatically after {days} days.',
     retentionDefault:
       'Saved content is deleted automatically according to the request log retention period.',
@@ -398,6 +405,10 @@ export const jaJP: typeof zhCN = {
   mismatch: '一部のモデルが対象グループにありません。名前や別名を確認してください。',
   totalQuota: '累計上限',
   periodicQuota: '周期上限',
+  periodStart: '周期開始時刻',
+  periodStartPlaceholder: '空欄：最初のリクエストから開始',
+  periodStartHint:
+    '指定した時刻に合わせて周期を区切ります。開始前は上限を適用しません。空欄なら最初の許可されたリクエストから計時します。',
   noQuota: '費用上限なし',
   addTotal: '累計上限を追加',
   addPeriod: '周期上限を追加',
@@ -434,7 +445,7 @@ export const jaJP: typeof zhCN = {
   invalidNumber: '有効な数値を入力してください。',
   invalidExpiry: '将来の日時を指定してください。',
   invalidQuota:
-    '金額は小数点以下 9 桁までの正数、周期は時間または日で指定し、365 日以内で重複不可です。',
+    '金額は小数点以下 9 桁までの正数、周期は時間または日で指定し、365 日以内で重複不可です。周期開始時刻は有効な範囲で指定してください。',
   invalidCIDR: '接続元を 1～64 件入力してください。',
   duplicate: 'このキーは既に存在します。',
   adminConflict: '管理者キーは使用できません。',
@@ -453,7 +464,7 @@ export const jaJP: typeof zhCN = {
     disabled: 'オフ',
     confirmTitle: 'リクエスト内容の記録を有効にしますか？',
     confirmDescription:
-      '有効にすると、このキーによるすべてのリクエストの完全な内容（会話、ツール呼び出し、画像を含む）がデータベースに保存されます。長すぎる部分は切り詰められます。{retention}これらの内容には個人情報、パスワード、キー、営業秘密が含まれる可能性があります。トラブルシューティングの間だけ有効にし、終わったらすぐに無効にしてください。また、これらの内容を記録する権限があることを確認してください。このキーを持つ人が管理画面にログインすると「記録が有効」の通知が表示され、記録された内容も閲覧できます。API だけを利用する人には通知が表示されないため、別途お知らせください。',
+      '有効にすると、このキーによるすべてのリクエストの完全な内容（会話、ツール呼び出し、画像を含む）がデータベースに保存されます。長すぎる部分は切り詰められます。{retention}これらの内容には個人情報、パスワード、キー、営業秘密が含まれる可能性があります。トラブルシューティングの間だけ有効にし、終わったらすぐに無効にしてください。また、これらの内容を記録する権限があることを確認してください。非管理者のアクセスキー保持者は記録の有効状態も記録内容も確認できません。確認できるのは管理者だけです。',
     retentionDays: '保存された内容は {days} 日後に自動削除されます。',
     retentionDefault: '保存された内容はリクエストログの保持期間に従って自動削除されます。',
     confirm: '理解しました。有効にする',

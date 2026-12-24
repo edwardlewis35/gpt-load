@@ -544,6 +544,8 @@ export interface AccessKeyCostLimitRuleDto {
   kind: AccessKeyCostLimitKind
   limit_usd: string
   period_seconds: number
+  /** 周期窗口锚点（UTC 毫秒）；0 表示默认行为：从首个获准请求开始计时。 */
+  period_start_at_ms: number
 }
 
 export interface AccessKeyCostLimitRuleStatusDto extends AccessKeyCostLimitRuleDto {

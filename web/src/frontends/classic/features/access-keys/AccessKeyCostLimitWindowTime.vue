@@ -60,6 +60,34 @@ const previewTooltip = computed(() => {
   })
 })
 
+const anchoredPreview = computed(() => {
+  const anchor = props.rule.period_start_at_ms
+  const periodMS = props.rule.period_seconds * 1_000
+  if (!anchor || anchor <= 0 || !Number.isSafeInteger(periodMS) || periodMS <= 0) return null
+  const now = previewStartedAtMS.value
+  const start = now < anchor ? anchor : anchor + Math.floor((now - anchor) / periodMS) * periodMS
+  const end = start + periodMS
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null
+  return { start, end, future: now < anchor }
+})
+
+const anchoredTooltip = computed(() =>
+  anchoredPreview.value
+    ? t('accessKeys.costLimits.anchoredWindowPeriod', {
+        start: formatLocalInstant(anchoredPreview.value.start, locale.value),
+        end: formatLocalInstant(anchoredPreview.value.end, locale.value),
+      })
+    : '',
+)
+
+const anchoredText = computed(() =>
+  anchoredPreview.value?.future
+    ? t('accessKeys.costLimits.scheduledStart', {
+        time: formatLocalInstant(anchoredPreview.value.start, locale.value),
+      })
+    : previewLabel.value,
+)
+
 function refreshPreview(): void {
   previewStartedAtMS.value = Date.now()
 }
@@ -74,6 +102,16 @@ function refreshPreview(): void {
     :tooltip-content="actualTooltip"
     hint
   />
+  <AppTooltip v-else-if="anchoredPreview" :content="anchoredTooltip">
+    <span
+      class="access-key-cost-limit-window-time--preview"
+      tabindex="0"
+      @pointerenter="refreshPreview"
+      @focus="refreshPreview"
+    >
+      {{ anchoredText }}
+    </span>
+  </AppTooltip>
   <AppTooltip v-else :content="previewTooltip">
     <span
       class="access-key-cost-limit-window-time--preview"

@@ -13,6 +13,7 @@ import AppTextInput from '@/components/ui/AppTextInput.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import QuotaProgressBar from '@/components/ui/QuotaProgressBar.vue'
 import { quotaProgressTone } from '@/lib/quota-progress'
+import { localDateTimeInput } from '@/lib/time'
 import { createUUID } from '@/lib/uuid'
 
 import AccessKeyCostLimitWindowTime from './AccessKeyCostLimitWindowTime.vue'
@@ -139,6 +140,23 @@ function updatePeriodValue(rule: AccessKeyCostLimitRuleDraft, raw: string): void
 function updatePeriodUnit(rule: AccessKeyCostLimitRuleDraft, unit: PeriodUnit): void {
   updateRule(rule.clientKey, {
     period_seconds: periodValue(rule.period_seconds) * unitSeconds(unit),
+  })
+}
+
+function periodStartInput(rule: AccessKeyCostLimitRuleDraft): string {
+  const value = rule.period_start_at_ms ?? 0
+  // datetime-local 的 step=1 不接受毫秒，展示时向下取整到秒。
+  return value > 0 ? localDateTimeInput(value - (value % 1000)) : ''
+}
+
+function updatePeriodStart(rule: AccessKeyCostLimitRuleDraft, raw: string): void {
+  if (raw === '') {
+    updateRule(rule.clientKey, { period_start_at_ms: 0 })
+    return
+  }
+  const value = new Date(raw).getTime()
+  updateRule(rule.clientKey, {
+    period_start_at_ms: Number.isSafeInteger(value) && value > 0 ? value : 0,
   })
 }
 
@@ -338,6 +356,37 @@ function runtimeValueText(runtime: AccessKeyCostLimitRuleStatusDto): string {
               <strong>{{ runtimeValueText(runtimeFor(rule)!) }}</strong>
               <AccessKeyCostLimitWindowTime :rule="runtimeFor(rule)!" />
             </div>
+            <div class="cost-limit-rule__start">
+              <label
+                class="cost-limit-rule__start-label"
+                :for="`cost-limit-start-${rule.clientKey}`"
+              >
+                {{ t('accessKeys.drawer.costLimits.periodStart') }}
+              </label>
+              <div class="cost-limit-rule__start-control">
+                <input
+                  :id="`cost-limit-start-${rule.clientKey}`"
+                  class="cost-limit-rule__start-input"
+                  type="datetime-local"
+                  step="1"
+                  :value="periodStartInput(rule)"
+                  :disabled="disabled"
+                  @input="updatePeriodStart(rule, ($event.target as HTMLInputElement).value)"
+                />
+                <button
+                  v-if="rule.period_start_at_ms"
+                  type="button"
+                  class="cost-limit-rule__start-clear"
+                  :disabled="disabled"
+                  @click="updateRule(rule.clientKey, { period_start_at_ms: 0 })"
+                >
+                  {{ t('accessKeys.drawer.costLimits.clearPeriodStart') }}
+                </button>
+              </div>
+              <span class="cost-limit-rule__start-hint">{{
+                t('accessKeys.drawer.costLimits.periodStartHint')
+              }}</span>
+            </div>
           </article>
         </div>
       </div>
@@ -500,6 +549,58 @@ function runtimeValueText(runtime: AccessKeyCostLimitRuleStatusDto): string {
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cost-limit-rule__start {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+.cost-limit-rule__start-label {
+  color: var(--color-text-muted);
+  font-size: var(--text-label-xs);
+  font-weight: 600;
+}
+.cost-limit-rule__start-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cost-limit-rule__start-input {
+  min-height: var(--control-xs);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 2px var(--space-2);
+  font: inherit;
+  font-size: var(--text-label-xs);
+}
+.cost-limit-rule__start-input:focus-visible {
+  border-color: var(--color-focus);
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+.cost-limit-rule__start-clear {
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-label-xs);
+  padding: 0;
+}
+.cost-limit-rule__start-clear:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.cost-limit-rule__start-clear:disabled {
+  color: var(--color-text-faint);
+  cursor: not-allowed;
+}
+.cost-limit-rule__start-hint {
+  color: var(--color-text-faint);
+  font-size: var(--text-label-xs);
+  line-height: 1.45;
 }
 @media (max-width: 560px) {
   .cost-limit-section__header {

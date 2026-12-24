@@ -7,6 +7,8 @@ export interface RuleDraft extends CostRule {
   clientKey: string
   period: string
   unit: string
+  // 本地时间输入值；空字符串表示默认行为：从首个获准请求开始计时。
+  startAt: string
 }
 export interface AccessDraft {
   name: string
@@ -36,6 +38,7 @@ export function ruleDraft(rule: CostRule): RuleDraft {
     clientKey: rule.id === undefined ? createOperationKey() : 'rule-' + rule.id,
     period: String(seconds / periodUnits[unit]),
     unit,
+    startAt: rule.period_start_at_ms ? formatLocalDateTime(rule.period_start_at_ms) : '',
   }
 }
 export function draftFor(row?: AccessKey, duplicate = false): AccessDraft {
@@ -86,6 +89,12 @@ function periodSeconds(rule: RuleDraft): number {
   const rounded = Math.round(seconds)
   return Math.abs(seconds - rounded) < 0.0000001 ? rounded : seconds
 }
+export const maxPeriodStartAtMS = 253402300799000
+function periodStart(rule: RuleDraft): number | undefined {
+  if (!rule.startAt) return undefined
+  const value = parseLocalDateTime(rule.startAt)?.getTime()
+  return value !== undefined && value >= 1 && value <= maxPeriodStartAtMS ? value : NaN
+}
 export function inputFor(draft: AccessDraft): AccessInput {
   return {
     name: draft.name.trim(),
@@ -106,7 +115,12 @@ export function inputFor(draft: AccessDraft): AccessInput {
       ...(rule.id !== undefined ? { id: rule.id } : {}),
       kind: rule.kind,
       limit_usd: normalizeDecimal(rule.limit_usd),
-      ...(rule.kind === 'periodic' ? { period_seconds: periodSeconds(rule) } : {}),
+      ...(rule.kind === 'periodic'
+        ? {
+            period_seconds: periodSeconds(rule),
+            ...(rule.startAt ? { period_start_at_ms: periodStart(rule) } : {}),
+          }
+        : {}),
     })),
   }
 }
@@ -123,6 +137,7 @@ const ruleJSON = (rules: CostRule[]) =>
         kind: rule.kind,
         limit_usd: normalizeDecimal(rule.limit_usd),
         period_seconds: rule.kind === 'periodic' ? rule.period_seconds : 0,
+        period_start_at_ms: rule.kind === 'periodic' ? (rule.period_start_at_ms ?? 0) : 0,
       }))
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
   )
@@ -198,6 +213,18 @@ export function draftErrors(draft: AccessDraft, base?: AccessKey): Record<string
       )
         errors.rules = 'invalidQuota'
       periods.add(seconds)
+      if (
+        rule.period_start_at_ms !== undefined &&
+        (!Number.isSafeInteger(rule.period_start_at_ms) ||
+          rule.period_start_at_ms < 1 ||
+          rule.period_start_at_ms > maxPeriodStartAtMS)
+      )
+        errors.rules = 'invalidQuota'
+    }
+  }
+  for (const rule of draft.rules) {
+    if (rule.kind === 'periodic' && rule.startAt && Number.isNaN(periodStart(rule))) {
+      errors.rules = 'invalidQuota'
     }
   }
   if (totals > 1 || periodic > 10) errors.rules = 'invalidQuota'

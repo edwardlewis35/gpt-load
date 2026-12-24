@@ -210,7 +210,12 @@ function canonicalCostLimitRules(
       ...(rule.id === undefined ? {} : { id: rule.id }),
       kind: rule.kind,
       limit_usd: rule.limit_usd,
-      ...(rule.kind === 'periodic' ? { period_seconds: rule.period_seconds } : {}),
+      ...(rule.kind === 'periodic'
+        ? {
+            period_seconds: rule.period_seconds,
+            period_start_at_ms: rule.period_start_at_ms ?? 0,
+          }
+        : {}),
     }))
     .sort((left, right) => {
       if (left.kind !== right.kind) return left.kind === 'total' ? -1 : 1
@@ -240,7 +245,12 @@ function costLimitInputs(
       ...(includeIDs && rule.id !== undefined ? { id: rule.id } : {}),
       kind: rule.kind,
       limit_usd: rule.limit_usd,
-      ...(rule.kind === 'periodic' ? { period_seconds: rule.period_seconds } : {}),
+      ...(rule.kind === 'periodic'
+        ? {
+            period_seconds: rule.period_seconds,
+            period_start_at_ms: rule.period_start_at_ms ?? 0,
+          }
+        : {}),
     })),
   )
 }
@@ -262,6 +272,7 @@ export function areAccessKeyCostLimitRulesValid(
     if (rule.kind === 'total') {
       totalCount += 1
       if (rule.period_seconds !== undefined && rule.period_seconds !== 0) return false
+      if (rule.period_start_at_ms !== undefined && rule.period_start_at_ms !== 0) return false
       continue
     }
     periodicCount += 1
@@ -276,6 +287,15 @@ export function areAccessKeyCostLimitRulesValid(
       return false
     }
     periods.add(period)
+    if (
+      rule.period_start_at_ms !== undefined &&
+      rule.period_start_at_ms !== 0 &&
+      (!Number.isSafeInteger(rule.period_start_at_ms) ||
+        rule.period_start_at_ms < 1 ||
+        rule.period_start_at_ms > 253_402_300_799_000)
+    ) {
+      return false
+    }
   }
   return totalCount <= 1 && periodicCount <= 10
 }
@@ -350,6 +370,7 @@ function sameCostLimitRuleValue(
   return (
     left.kind === right.kind &&
     (left.period_seconds ?? 0) === (right.period_seconds ?? 0) &&
+    (left.period_start_at_ms ?? 0) === (right.period_start_at_ms ?? 0) &&
     normalizedUSD(left.limit_usd) === normalizedUSD(right.limit_usd)
   )
 }
