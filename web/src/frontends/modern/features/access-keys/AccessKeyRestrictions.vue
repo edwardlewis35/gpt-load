@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AccessKey, CostRule, CostWindow } from '@modern/api/access-keys'
 import { AppProgressBar, AppTag, AppTooltip, type SemanticTone } from '@modern/components/ui'
-import { accessNanoUSD, accessTime } from './access-key-display'
+import { accessNanoUSD, accessQuotaStart, accessTime } from './access-key-display'
 import { periodUnits } from './access-key-draft'
 
 const props = defineProps<{ row: AccessKey; groups: ReadonlyMap<string, { name: string }> }>()
@@ -124,6 +124,7 @@ function ruleName(rule: CostRule): string {
   })
 }
 const quotaLabel = computed(() => {
+  const observedAtMS = props.row.cost_limit_status?.observed_at_ms ?? Date.now()
   const heading = t('accessKeys.quotaRules', { count: n(entries.value.length) })
   const current = lowest.value
     ? t('accessKeys.quotaMinimum', { value: percentText(lowest.value) })
@@ -133,14 +134,30 @@ const quotaLabel = computed(() => {
     if (!entry.window) return `${title}\n${t('accessKeys.quotaUnavailable')}`
     const remaining = `${t('accessKeys.remaining')} $${entry.window.remaining_usd} · ${percentText(entry)}`
     const used = `${t('accessKeys.used')} $${entry.window.used_usd}`
-    const recovery =
-      entry.window.status === 'inactive'
-        ? t('accessKeys.inactive')
-        : entry.window.window_ends_at_ms
-          ? t('accessKeys.recovers', {
-              time: accessTime(entry.window.window_ends_at_ms, locale.value),
-            })
-          : t('accessKeys.noRecovery')
+    let recovery: string
+    if (entry.window.period_start_at_ms) {
+      const start =
+        entry.window.window_started_at_ms ?? accessQuotaStart(entry.window, observedAtMS)
+      const startText = t('accessKeys.startsAt', {
+        time: accessTime(start, locale.value),
+      })
+      recovery =
+        entry.window.status === 'inactive'
+          ? startText
+          : entry.window.window_ends_at_ms
+            ? `${startText} · ${t('accessKeys.recovers', {
+                time: accessTime(entry.window.window_ends_at_ms, locale.value),
+              })}`
+            : startText
+    } else if (entry.window.status === 'inactive') {
+      recovery = t('accessKeys.inactive')
+    } else if (entry.window.window_ends_at_ms) {
+      recovery = t('accessKeys.recovers', {
+        time: accessTime(entry.window.window_ends_at_ms, locale.value),
+      })
+    } else {
+      recovery = t('accessKeys.noRecovery')
+    }
     return [title, remaining, used, recovery].join('\n')
   })
   return [heading, current, ...details].join('\n\n')

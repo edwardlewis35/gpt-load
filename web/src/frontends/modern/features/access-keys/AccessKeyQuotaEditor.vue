@@ -2,7 +2,7 @@
 import { DollarSign, Plus, RotateCcw, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { AccessKey } from '@modern/api/access-keys'
+import type { AccessKey, CostWindow } from '@modern/api/access-keys'
 import {
   AppButton,
   AppDateTimePicker,
@@ -11,7 +11,7 @@ import {
   AppSegmentedField,
   AppTextField,
 } from '@modern/components/ui'
-import { accessTime, accessUSD } from './access-key-display'
+import { accessTime, accessQuotaStart, accessUSD } from './access-key-display'
 import { periodUnits, ruleDraft, type RuleDraft } from './access-key-draft'
 const props = defineProps<{
   runtime?: AccessKey['cost_limit_status']
@@ -26,6 +26,25 @@ const units = computed(() =>
   Object.keys(periodUnits).map((value) => ({ value, label: t('accessKeys.units.' + value) })),
 )
 const byID = computed(() => new Map(props.runtime?.rules.map((rule) => [rule.id, rule])))
+function quotaStatusLabel(window: CostWindow): string {
+  const observedAtMS = props.runtime?.observed_at_ms ?? Date.now()
+  if (window.period_start_at_ms) {
+    const start = window.window_started_at_ms ?? accessQuotaStart(window, observedAtMS)
+    const startText = t('accessKeys.startsAt', {
+      time: accessTime(start, locale.value),
+    })
+    if (window.status === 'inactive') return startText
+    return window.window_ends_at_ms
+      ? `${startText} · ${t('accessKeys.recovers', {
+          time: accessTime(window.window_ends_at_ms, locale.value),
+        })}`
+      : startText
+  }
+  if (window.status === 'inactive') return t('accessKeys.inactive')
+  return window.window_ends_at_ms
+    ? t('accessKeys.recovers', { time: accessTime(window.window_ends_at_ms, locale.value) })
+    : t('accessKeys.noRecovery')
+}
 function add(kind: 'total' | 'periodic'): void {
   if (
     props.disabled ||
@@ -103,15 +122,7 @@ function add(kind: 'total' | 'periodic'): void {
           <strong>{{ accessUSD(byID.get(rule.id)!.remaining_usd, locale) }}</strong></span
         >
         <span>{{ t('accessKeys.used') }} {{ accessUSD(byID.get(rule.id)!.used_usd, locale) }}</span>
-        <span>{{
-          byID.get(rule.id)!.status === 'inactive'
-            ? t('accessKeys.inactive')
-            : byID.get(rule.id)!.window_ends_at_ms
-              ? t('accessKeys.recovers', {
-                  time: accessTime(byID.get(rule.id)!.window_ends_at_ms, locale),
-                })
-              : t('accessKeys.noRecovery')
-        }}</span>
+        <span>{{ quotaStatusLabel(byID.get(rule.id)!) }}</span>
       </div>
       <p v-else-if="rule.id" class="modern-access-quota-runtime">
         {{ t('accessKeys.quotaUnavailable') }}
