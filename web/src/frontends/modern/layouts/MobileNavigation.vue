@@ -14,7 +14,7 @@ defineExpose({ focusMore: () => moreButton.value?.focus() })
 const navigation = useNavigation()
 const items = computed(() => {
   const workspace = navigation.value.some((item) => item.id === 'groups') ? 'groups' : 'models'
-  return ['home', workspace, 'logs', 'usage'].flatMap((id) =>
+  return ['home', workspace, 'logs'].flatMap((id) =>
     navigation.value.filter((item) => item.id === id),
   )
 })
@@ -50,7 +50,7 @@ const active = computed(() => route.meta.primaryNav ?? route.name)
 @media (max-width: 760px) {
   .modern-mobile-navigation {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     background: var(--modern-surface);
     border-top: var(--modern-line-width) solid var(--modern-border);
     padding: var(--modern-space-1) var(--modern-space-2)

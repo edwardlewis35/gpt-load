@@ -2,7 +2,6 @@ import {
   Activity,
   Network,
   Boxes,
-  ChartNoAxesCombined,
   House,
   KeyRound,
   Layers2,
@@ -60,14 +59,6 @@ export const navigationItems = [
     path: pagePath('monitor-logs'),
     section: 'observe',
     icon: ScrollText,
-    adminOnly: false,
-  },
-  {
-    id: 'usage',
-    name: 'modern-usage',
-    path: pagePath('monitor-usage'),
-    section: 'observe',
-    icon: ChartNoAxesCombined,
     adminOnly: false,
   },
   {

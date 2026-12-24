@@ -53,7 +53,7 @@ function endpointLabel(value: number): string {
   <AppPanel :title="t('home.trend')" :description="t('home.trendWindow')" compact>
     <template #actions>
       <HomeSectionLink
-        :to="{ name: 'modern-usage', query: { preset: '24h' } }"
+        :to="{ name: 'modern-home', query: { preset: '24h' } }"
         :label="t('pages.usage.title')"
       />
     </template>

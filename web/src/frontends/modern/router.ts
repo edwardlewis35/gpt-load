@@ -5,7 +5,6 @@ import { navigationItems, pagePath } from './app/navigation'
 import { loginLocation } from './app/redirect'
 import type { AuthSession } from './features/auth/auth-session'
 import LoginView from './features/auth/LoginView.vue'
-import HomeView from './features/home/HomeView.vue'
 
 export function createModernRouter(
   session: Pick<AuthSession, 'hasCredential' | 'getPrincipalType'>,
@@ -23,7 +22,7 @@ export function createModernRouter(
           item.id === 'proxies'
             ? () => import('./features/proxies/ProxiesView.vue')
             : item.id === 'home'
-              ? HomeView
+              ? () => import('./features/usage/UsageView.vue')
               : item.id === 'settings'
                 ? () => import('./features/settings/SettingsView.vue')
                 : item.id === 'groups'
@@ -32,11 +31,9 @@ export function createModernRouter(
                     ? () => import('./features/access-keys/AccessKeysView.vue')
                     : item.id === 'logs'
                       ? () => import('./features/logs/LogsView.vue')
-                      : item.id === 'usage'
-                        ? () => import('./features/usage/UsageView.vue')
-                        : item.id === 'health'
-                          ? () => import('./features/health/HealthView.vue')
-                          : () => import('./features/models/ModelsView.vue'),
+                      : item.id === 'health'
+                        ? () => import('./features/health/HealthView.vue')
+                        : () => import('./features/models/ModelsView.vue'),
         meta: { requiresAuth: true, adminOnly: item.adminOnly },
       })),
       {
@@ -54,8 +51,15 @@ export function createModernRouter(
         meta: { requiresAuth: true, adminOnly: true },
       },
       {
+        // 用量统计已并入总览，旧地址与书签保留重定向。
+        path: pagePath('monitor-usage'),
+        name: 'modern-usage',
+        redirect: (to) => ({ name: 'modern-home', query: to.query, hash: to.hash }),
+        meta: { requiresAuth: true },
+      },
+      {
         path: pagePath('monitor'),
-        redirect: { name: 'modern-usage' },
+        redirect: { name: 'modern-home' },
         meta: { requiresAuth: true },
       },
       {
