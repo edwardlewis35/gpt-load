@@ -61,6 +61,7 @@ import UsageRank from './UsageRank.vue'
 import UsageComposition from './UsageComposition.vue'
 import UsageMetrics from './UsageMetrics.vue'
 
+const props = defineProps<{ embedded?: boolean }>()
 const { t, locale } = useI18n()
 const router = useRouter()
 const isMobile = useMobileLayout()
@@ -323,12 +324,16 @@ async function refresh(): Promise<void> {
     ...(admin.value ? [groups.refetch(), channels.refetch(), keys.refetch()] : []),
   ])
 }
-usePageRefresh({
+const pageRefreshSource = {
   refresh,
   pending: () => fetching.value,
   updatedAt: () => report.value?.observed_at_ms,
   autoRefresh,
-})
+}
+if (!props.embedded) {
+  usePageRefresh(pageRefreshSource)
+}
+defineExpose(pageRefreshSource)
 useMessageSource(() =>
   query.isError.value && report.value
     ? { tone: 'warning', text: t('logs.stale'), action: { label: t('ui.retry'), run: refresh } }
@@ -404,7 +409,7 @@ const bucketLabel = computed(() => {
 </script>
 
 <template>
-  <div class="modern-usage-workspace">
+  <div class="modern-usage-workspace" :class="{ 'is-embedded': embedded }">
     <form
       class="modern-usage-filters"
       role="search"
@@ -697,6 +702,13 @@ const bucketLabel = computed(() => {
   min-height: 0;
   min-width: 0;
   flex-direction: column;
+}
+.modern-usage-workspace.is-embedded {
+  flex: none;
+}
+.modern-usage-workspace.is-embedded .modern-usage-report {
+  flex: none;
+  overflow: visible;
 }
 .modern-usage-filters {
   display: flex;

@@ -22,7 +22,7 @@ export function createModernRouter(
           item.id === 'proxies'
             ? () => import('./features/proxies/ProxiesView.vue')
             : item.id === 'home'
-              ? () => import('./features/usage/UsageView.vue')
+              ? () => import('./features/overview/OverviewView.vue')
               : item.id === 'settings'
                 ? () => import('./features/settings/SettingsView.vue')
                 : item.id === 'groups'

@@ -57,6 +57,7 @@ import {
 import HealthOverview from './HealthOverview.vue'
 import HealthDetailPanel from './HealthDetailPanel.vue'
 
+const props = defineProps<{ embedded?: boolean }>()
 const { t, locale } = useI18n()
 const router = useRouter()
 const isMobile = useMobileLayout()
@@ -158,7 +159,7 @@ watch(page, (value) => {
 })
 function change(value: Partial<HealthState>): void {
   state.value = { ...state.value, ...value, page: value.page ?? 1 }
-  frame.value?.scrollToTop()
+  if (!props.embedded) frame.value?.scrollToTop()
 }
 const search = computed({ get: () => state.value.q, set: (q) => change({ q }) })
 function reset(key?: string): void {
@@ -209,7 +210,15 @@ function manage(issue: HealthIssue): void {
 async function refresh(): Promise<void> {
   await Promise.all([query.refetch(), groups.refetch()])
 }
-usePageRefresh({ refresh, pending, updatedAt: () => report.value?.observedAt })
+const pageRefreshSource = {
+  refresh,
+  pending: () => pending.value,
+  updatedAt: () => report.value?.observedAt,
+}
+if (!props.embedded) {
+  usePageRefresh(pageRefreshSource)
+}
+defineExpose(pageRefreshSource)
 useMessageSource(() =>
   failed.value && report.value
     ? { tone: 'warning', text: t('health.stale'), action: { label: t('ui.retry'), run: refresh } }
@@ -218,7 +227,10 @@ useMessageSource(() =>
 </script>
 
 <template>
-  <div class="modern-health-workspace">
+  <div
+    class="modern-health-workspace"
+    :class="{ 'is-embedded': embedded, 'is-desktop': !isMobile }"
+  >
     <HealthOverview
       v-if="report"
       :report="report"
@@ -508,6 +520,30 @@ useMessageSource(() =>
   min-width: 0;
   min-height: 0;
   flex-direction: column;
+}
+.modern-health-workspace.is-embedded {
+  flex: none;
+}
+.modern-health-workspace.is-embedded :deep(.modern-list-frame) {
+  flex: none;
+}
+.modern-health-workspace.is-embedded :deep(.modern-list-body) {
+  display: block;
+  flex: none;
+}
+.modern-health-workspace.is-embedded :deep(.modern-list-scroll) {
+  flex: none;
+  overflow: visible;
+}
+.modern-health-workspace.is-embedded :deep(.modern-list-header) {
+  position: static;
+}
+.modern-health-workspace.is-embedded.is-desktop .modern-health-row {
+  grid-template-columns:
+    minmax(170px, 1.5fr) minmax(100px, 0.85fr) minmax(150px, 1.2fr)
+    minmax(130px, 1.1fr) minmax(120px, 1fr) 96px;
+  min-width: 0;
+  column-gap: var(--modern-space-3);
 }
 .modern-health-filters {
   display: flex;
