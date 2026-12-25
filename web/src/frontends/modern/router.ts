@@ -29,11 +29,7 @@ export function createModernRouter(
                   ? () => import('./features/groups/GroupsView.vue')
                   : item.id === 'accessKeys'
                     ? () => import('./features/access-keys/AccessKeysView.vue')
-                    : item.id === 'logs'
-                      ? () => import('./features/logs/LogsView.vue')
-                      : item.id === 'health'
-                        ? () => import('./features/health/HealthView.vue')
-                        : () => import('./features/models/ModelsView.vue'),
+                    : () => import('./features/models/ModelsView.vue'),
         meta: { requiresAuth: true, adminOnly: item.adminOnly },
       })),
       {
@@ -49,6 +45,20 @@ export function createModernRouter(
           ),
         }),
         meta: { requiresAuth: true, adminOnly: true },
+      },
+      {
+        // 请求日志入口已合并到访问密钥详情，旧地址保留供「查看全部」与书签访问。
+        path: pagePath('monitor-logs'),
+        name: 'modern-logs',
+        component: () => import('./features/logs/LogsView.vue'),
+        meta: { requiresAuth: true, titleKey: 'pages.logs.title' },
+      },
+      {
+        // 运行健康页面已移除，健康信息展示在总览中。
+        path: pagePath('monitor-health'),
+        name: 'modern-health',
+        redirect: { name: 'modern-home' },
+        meta: { requiresAuth: true },
       },
       {
         // 用量统计已并入总览，旧地址与书签保留重定向。

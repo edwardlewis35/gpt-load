@@ -1,13 +1,4 @@
-import {
-  Activity,
-  Network,
-  Boxes,
-  House,
-  KeyRound,
-  Layers2,
-  ScrollText,
-  Settings2,
-} from '@lucide/vue'
+import { Network, Boxes, House, KeyRound, Layers2, Settings2 } from '@lucide/vue'
 
 import modernPageRoutes from '../../../../../internal/webui/modern_page_routes.json'
 import pageRoutes from '../../../../../internal/webui/page_routes.json'
@@ -51,22 +42,6 @@ export const navigationItems = [
     path: pagePath('access-keys'),
     section: 'workspace',
     icon: KeyRound,
-    adminOnly: true,
-  },
-  {
-    id: 'logs',
-    name: 'modern-logs',
-    path: pagePath('monitor-logs'),
-    section: 'observe',
-    icon: ScrollText,
-    adminOnly: false,
-  },
-  {
-    id: 'health',
-    name: 'modern-health',
-    path: pagePath('monitor-health'),
-    section: 'observe',
-    icon: Activity,
     adminOnly: true,
   },
   {

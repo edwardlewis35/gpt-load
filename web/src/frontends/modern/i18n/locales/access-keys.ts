@@ -1,5 +1,9 @@
 export const zhCN = {
   viewLogs: '查看日志',
+  recentLogsTitle: '最近请求日志',
+  recentLogsHint: '最近 7 天最多 20 条',
+  recentLogsViewAll: '查看全部日志',
+  recentLogsEmpty: '最近 7 天没有请求记录',
   viewUsage: '查看用量',
   groupUnavailable: '分组信息暂不可用',
   restrictions: '限制',
@@ -152,6 +156,10 @@ export const zhCN = {
 }
 export const enUS: typeof zhCN = {
   viewLogs: 'View logs',
+  recentLogsTitle: 'Recent request logs',
+  recentLogsHint: 'Latest 20 from the last 7 days',
+  recentLogsViewAll: 'View all logs',
+  recentLogsEmpty: 'No requests in the last 7 days',
   viewUsage: 'View usage',
   groupUnavailable: 'Group information unavailable',
   restrictions: 'Restrictions',
@@ -314,6 +322,10 @@ export const enUS: typeof zhCN = {
 }
 export const jaJP: typeof zhCN = {
   viewLogs: 'ログを表示',
+  recentLogsTitle: '最近のリクエストログ',
+  recentLogsHint: '直近 7 日間の最大 20 件',
+  recentLogsViewAll: 'すべてのログを表示',
+  recentLogsEmpty: '直近 7 日間にリクエストはありません',
   viewUsage: '使用量を表示',
   groupUnavailable: 'グループ情報を取得できません',
   restrictions: '制限',

@@ -21,7 +21,9 @@ import (
 const (
 	queueCapacity = 4096
 	batchSize     = 500
-	flushDelay    = time.Second
+	// 将请求日志、用量汇总和额度/RPM 检查点先在内存中聚合成批，
+	// 再统一提交，减少每个请求触发一次小事务带来的磁盘写入压力。
+	flushDelay = 5 * time.Second
 
 	warningInterval = time.Minute
 )

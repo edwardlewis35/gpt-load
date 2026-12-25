@@ -75,7 +75,6 @@ const moreNavigation = computed(() =>
       ![
         'home',
         'groups',
-        'logs',
         ...(session.state.principalType === 'access_key' ? ['models'] : []),
       ].includes(item.id),
   ),

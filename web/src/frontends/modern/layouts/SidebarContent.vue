@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Heart, Send } from '@lucide/vue'
+import { Send } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
@@ -24,7 +24,6 @@ const sections = computed(() =>
   navigationSections.filter((section) => navigation.value.some((item) => item.section === section)),
 )
 const footerLinks = computed(() => [
-  { label: t('shell.sponsor'), href: 'https://gpt-load.com/sponsor', icon: Heart },
   { label: 'Telegram', href: 'https://t.me/+GHpy5SwEllg3MTUx', icon: Send },
 ])
 </script>

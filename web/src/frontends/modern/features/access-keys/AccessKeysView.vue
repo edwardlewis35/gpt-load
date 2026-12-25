@@ -240,6 +240,16 @@ async function setPanel(
 function openCreate(): void {
   void setPanel('create')
 }
+function onRowClick(event: MouseEvent, id: number): void {
+  const target = event.target as HTMLElement | null
+  if (
+    target?.closest(
+      'button, a, input, label, [role="button"], [role="switch"], [role="menu"], [role="menuitem"]',
+    )
+  )
+    return
+  void setPanel('detail', id)
+}
 function menus(row: AccessKeyRow) {
   return [
     { id: 'logs', label: t('accessKeys.viewLogs'), icon: ScrollText },
@@ -514,7 +524,7 @@ onScopeDispose(() => {
       >
       <template v-else
         ><template v-for="row in rows" :key="row.id">
-          <article v-if="isMobile" class="modern-access-mobile">
+          <article v-if="isMobile" class="modern-access-mobile" @click="onRowClick($event, row.id)">
             <div class="modern-access-mobile-heading">
               <AppButton
                 class="modern-access-mobile-open"
@@ -551,7 +561,12 @@ onScopeDispose(() => {
               t('accessKeys.recordRequestBody.enabled')
             }}</AppBadge>
           </article>
-          <article v-else class="modern-access-row modern-access-item" :aria-label="row.name">
+          <article
+            v-else
+            class="modern-access-row modern-access-item"
+            :aria-label="row.name"
+            @click="onRowClick($event, row.id)"
+          >
             <div class="modern-access-name">
               <AppButton variant="text" @click="setPanel('detail', row.id)"
                 ><AppOverflowText :text="row.name"
@@ -688,6 +703,7 @@ onScopeDispose(() => {
 <style scoped>
 .modern-access-mobile {
   display: grid;
+  cursor: pointer;
   gap: var(--modern-space-2);
   padding: var(--modern-space-3) 0;
   border-bottom: var(--modern-line-width) solid var(--modern-border);
@@ -779,6 +795,7 @@ onScopeDispose(() => {
   font-size: var(--modern-font-size-small);
 }
 .modern-access-item {
+  cursor: pointer;
   min-height: calc(var(--modern-space-12) + var(--modern-space-2));
   border-bottom: var(--modern-line-width) solid var(--modern-border);
   padding-block: var(--modern-space-2);
