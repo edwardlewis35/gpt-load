@@ -48,7 +48,6 @@ import AppDraftGuard from '@modern/components/AppDraftGuard.vue'
 import { createOperationKey } from '../groups/group-create-operation'
 import AccessKeyQuotaEditor from './AccessKeyQuotaEditor.vue'
 import AccessKeyQuotaResetDialog from './AccessKeyQuotaResetDialog.vue'
-import AccessKeyRecentLogs from './AccessKeyRecentLogs.vue'
 import RPMTrend from '../rpm/RPMTrend.vue'
 import { accessState, accessTime } from './access-key-display'
 import {
@@ -510,15 +509,6 @@ onScopeDispose(() => {
             <p class="modern-access-note">
               {{ t('accessKeys.lastUsed') }} · {{ accessTime(usageRow.last_request_at_ms, locale) }}
             </p>
-          </AppFormSection>
-          <AppFormSection
-            v-if="usageRow"
-            v-show="!isMobile || mobileTab === 'usage'"
-            data-mobile-section="usage"
-            :title="t('accessKeys.recentLogsTitle')"
-            compact
-          >
-            <AccessKeyRecentLogs :access-key-id="usageRow.id" />
           </AppFormSection>
           <RPMTrend
             v-if="mode === 'detail' && base"

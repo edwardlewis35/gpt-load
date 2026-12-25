@@ -64,6 +64,7 @@ import AccessKeyRestrictions from './AccessKeyRestrictions.vue'
 import AccessKeyHandoff from './AccessKeyHandoff.vue'
 import AccessKeyPanel from './AccessKeyPanel.vue'
 import AccessKeyQuotaResetDialog from './AccessKeyQuotaResetDialog.vue'
+import AccessKeyRecentLogs from './AccessKeyRecentLogs.vue'
 import { accessState, accessTime } from './access-key-display'
 
 const { t, n, locale } = useI18n()
@@ -107,6 +108,7 @@ const composing = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 const frame = ref<InstanceType<typeof AppListFrame>>()
 const mutating = ref(new Set<number>())
+const expandedID = ref<number>()
 const deleting = ref<AccessKeyRow>()
 const resetting = ref<AccessKeyRow>()
 const deleteError = ref('')
@@ -197,6 +199,7 @@ const summary = computed(() => [
 ])
 function change(patch: Partial<AccessFilters>): void {
   if (busy.value) return
+  expandedID.value = undefined
   filters.value = { ...filters.value, page: 1, ...patch }
   frame.value?.scrollToTop()
 }
@@ -240,6 +243,9 @@ async function setPanel(
 function openCreate(): void {
   void setPanel('create')
 }
+function toggleRow(id: number): void {
+  expandedID.value = expandedID.value === id ? undefined : id
+}
 function onRowClick(event: MouseEvent, id: number): void {
   const target = event.target as HTMLElement | null
   if (
@@ -248,10 +254,11 @@ function onRowClick(event: MouseEvent, id: number): void {
     )
   )
     return
-  void setPanel('detail', id)
+  toggleRow(id)
 }
 function menus(row: AccessKeyRow) {
   return [
+    { id: 'edit', label: t('accessKeys.edit'), icon: Pencil },
     { id: 'logs', label: t('accessKeys.viewLogs'), icon: ScrollText },
     { id: 'usage', label: t('accessKeys.viewUsage'), icon: ChartNoAxesCombined },
     { id: 'share', label: t('accessKeys.handoff'), icon: Share2 },
@@ -270,6 +277,8 @@ function action(row: AccessKeyRow, value: string): void {
   if (value === 'delete') {
     deleteError.value = ''
     deleting.value = row
+  } else if (value === 'edit') {
+    void setPanel('detail', row.id)
   } else if (value === 'reset' && row.cost_limit_rules.some((rule) => rule.id !== undefined))
     resetting.value = row
   else if (value === 'logs' || value === 'usage')
@@ -529,13 +538,19 @@ onScopeDispose(() => {
               <AppButton
                 class="modern-access-mobile-open"
                 variant="ghost"
-                @click="setPanel('detail', row.id)"
+                :aria-expanded="expandedID === row.id"
+                @click="toggleRow(row.id)"
               >
                 <span class="modern-access-mobile-name">{{ row.name }}</span>
                 <AppBadge :tone="accessState(row).tone" variant="plain" size="xs" dot>{{
                   t('accessKeys.' + accessState(row).key)
                 }}</AppBadge>
-                <AppIcon :icon="ChevronRight" size="sm" />
+                <AppIcon
+                  :icon="ChevronRight"
+                  size="sm"
+                  class="modern-access-expand-icon"
+                  :class="{ 'is-expanded': expandedID === row.id }"
+                />
               </AppButton>
               <AppActionMenu
                 :label="`${row.name} · ${t('accessKeys.actions')}`"
@@ -568,8 +583,17 @@ onScopeDispose(() => {
             @click="onRowClick($event, row.id)"
           >
             <div class="modern-access-name">
-              <AppButton variant="text" @click="setPanel('detail', row.id)"
-                ><AppOverflowText :text="row.name"
+              <AppButton
+                variant="text"
+                :aria-expanded="expandedID === row.id"
+                @click="toggleRow(row.id)"
+              >
+                <AppIcon
+                  :icon="ChevronRight"
+                  size="sm"
+                  class="modern-access-expand-icon"
+                  :class="{ 'is-expanded': expandedID === row.id }" /><AppOverflowText
+                  :text="row.name"
               /></AppButton>
             </div>
             <div class="modern-access-key">
@@ -647,7 +671,15 @@ onScopeDispose(() => {
                 @update:model-value="toggle(row, $event)"
               />
             </div>
-          </article> </template
+          </article>
+          <div
+            v-if="expandedID === row.id"
+            class="modern-access-expanded"
+            role="region"
+            :aria-label="`${row.name} · ${t('accessKeys.recentLogsTitle')}`"
+          >
+            <AccessKeyRecentLogs :access-key-id="row.id" />
+          </div> </template
       ></template>
       <template #footer
         ><AppPagination
@@ -807,6 +839,23 @@ onScopeDispose(() => {
 .modern-access-row > div {
   min-width: 0;
 }
+.modern-access-expanded {
+  min-width: 1472px;
+  border-bottom: var(--modern-line-width) solid var(--modern-border);
+  background: var(--modern-canvas);
+  padding: var(--modern-space-3) var(--modern-space-2) var(--modern-space-4);
+}
+.modern-access-expanded :deep(.modern-access-recent-logs) {
+  max-width: 1100px;
+}
+.modern-access-expand-icon {
+  flex: none;
+  color: var(--modern-muted);
+  transition: transform var(--modern-motion-fast) var(--modern-motion-ease);
+}
+.modern-access-expand-icon.is-expanded {
+  transform: rotate(90deg);
+}
 .modern-access-name :deep(.modern-button) {
   max-width: 100%;
   font-weight: var(--modern-weight-medium);
@@ -837,6 +886,13 @@ onScopeDispose(() => {
   gap: var(--modern-space-1);
 }
 @media (max-width: 760px) {
+  .modern-access-expanded {
+    min-width: 0;
+    padding: var(--modern-space-2) 0 var(--modern-space-3);
+  }
+  .modern-access-expanded :deep(.modern-access-recent-logs) {
+    max-width: none;
+  }
   .modern-access-workspace {
     flex: none;
   }

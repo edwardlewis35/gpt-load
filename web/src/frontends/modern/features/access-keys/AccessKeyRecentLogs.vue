@@ -48,11 +48,12 @@ function openLog(id: string): void {
 <template>
   <div class="modern-access-recent-logs">
     <div class="modern-access-recent-logs-toolbar">
-      <span>{{ t('accessKeys.recentLogsHint') }}</span>
+      <strong class="modern-access-recent-logs-title">{{ t('accessKeys.recentLogsTitle') }}</strong>
       <AppButton variant="ghost" size="xs" @click="openAll">{{
         t('accessKeys.recentLogsViewAll')
       }}</AppButton>
     </div>
+    <p class="modern-access-recent-logs-hint">{{ t('accessKeys.recentLogsHint') }}</p>
     <AppCollectionState v-if="query.isPending.value" :title="t('ui.loading')" loading />
     <AppCollectionState v-else-if="query.isError.value" :title="t('logs.loadFailed')" error>
       <AppButton @click="query.refetch()">{{ t('ui.retry') }}</AppButton>
@@ -108,6 +109,16 @@ function openLog(id: string): void {
   color: var(--modern-muted);
   font-size: var(--modern-font-size-small);
 }
+.modern-access-recent-logs-title {
+  color: var(--modern-text);
+  font-size: var(--modern-font-size-body);
+  font-weight: var(--modern-weight-semibold);
+}
+.modern-access-recent-logs-hint {
+  margin: 0;
+  color: var(--modern-muted);
+  font-size: var(--modern-font-size-caption);
+}
 .modern-access-recent-logs-empty {
   margin: 0;
   color: var(--modern-muted);
@@ -124,8 +135,11 @@ function openLog(id: string): void {
 }
 .modern-access-recent-log {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   gap: var(--modern-space-1);
+  align-items: stretch;
+  justify-items: stretch;
   border: 0;
   border-bottom: var(--modern-line-width) solid var(--modern-border);
   background: transparent;
